@@ -1,12 +1,15 @@
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
 
-@patch("api.main.collection")
-@patch("api.main.embedder")
-def test_retrieve_top_sections_deduplicates(mock_embedder, mock_collection):
+@patch("api.main.get_collection")
+@patch("api.main.get_embedder")
+def test_retrieve_top_sections_deduplicates(mock_get_embedder, mock_get_collection):
+    mock_embedder = MagicMock()
     mock_embedder.encode.return_value = np.array([0.1, 0.2, 0.3])
+    mock_get_embedder.return_value = mock_embedder
+    mock_collection = MagicMock()
     mock_collection.query.return_value = {
         "metadatas": [
             [
@@ -32,6 +35,7 @@ def test_retrieve_top_sections_deduplicates(mock_embedder, mock_collection):
         ],
         "distances": [[0.1, 0.1, 0.2]],
     }
+    mock_get_collection.return_value = mock_collection
 
     from api.main import retrieve_top_sections
 
@@ -41,10 +45,13 @@ def test_retrieve_top_sections_deduplicates(mock_embedder, mock_collection):
     assert {r.section_num for r in results} == {"1946", "1950"}
 
 
-@patch("api.main.collection")
-@patch("api.main.embedder")
-def test_retrieve_top_sections_respects_k_context(mock_embedder, mock_collection):
+@patch("api.main.get_collection")
+@patch("api.main.get_embedder")
+def test_retrieve_top_sections_respects_k_context(mock_get_embedder, mock_get_collection):
+    mock_embedder = MagicMock()
     mock_embedder.encode.return_value = np.array([0.1, 0.2, 0.3])
+    mock_get_embedder.return_value = mock_embedder
+    mock_collection = MagicMock()
     mock_collection.query.return_value = {
         "metadatas": [
             [
@@ -59,6 +66,7 @@ def test_retrieve_top_sections_respects_k_context(mock_embedder, mock_collection
         ],
         "distances": [[0.1] * 10],
     }
+    mock_get_collection.return_value = mock_collection
 
     from api.main import retrieve_top_sections
 
@@ -67,12 +75,15 @@ def test_retrieve_top_sections_respects_k_context(mock_embedder, mock_collection
     assert len(results) == 3
 
 
-@patch("api.main.collection")
-@patch("api.main.embedder")
+@patch("api.main.get_collection")
+@patch("api.main.get_embedder")
 def test_retrieve_top_sections_computes_score_from_distance(
-    mock_embedder, mock_collection
+    mock_get_embedder, mock_get_collection
 ):
+    mock_embedder = MagicMock()
     mock_embedder.encode.return_value = np.array([0.1, 0.2, 0.3])
+    mock_get_embedder.return_value = mock_embedder
+    mock_collection = MagicMock()
     mock_collection.query.return_value = {
         "metadatas": [
             [
@@ -86,6 +97,7 @@ def test_retrieve_top_sections_computes_score_from_distance(
         ],
         "distances": [[0.25]],
     }
+    mock_get_collection.return_value = mock_collection
 
     from api.main import retrieve_top_sections
 
