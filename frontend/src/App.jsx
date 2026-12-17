@@ -5,7 +5,6 @@ import QueryInput from "./components/QueryInput.jsx";
 import AnswerPanel from "./components/AnswerPanel.jsx";
 import ResultsList from "./components/ResultsList.jsx";
 import SkeletonLoader from "./components/SkeletonLoader.jsx";
-import ScoreSlider from "./components/ScoreSlider.jsx";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
@@ -32,7 +31,6 @@ async function readErrorMessage(res) {
 }
 
 function App() {
-  const [minScore, setMinScore] = useState(0.65);
   const [situation, setSituation] = useState("");
   const [answer, setAnswer] = useState(null);
   const [citedSections, setCitedSections] = useState([]);
@@ -41,12 +39,8 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [llmStatus, setLlmStatus] = useState("ok");
 
-  const filteredResults = results
-    ? results.filter((r) => r.score >= minScore)
-    : null;
-
   async function handleSubmit() {
-    if (!situation.trim()) return;
+    if (!situation.trim() || loading) return;
     setLoading(true);
     setAnswer(null);
     setCitedSections([]);
@@ -58,7 +52,7 @@ function App() {
       const res = await fetch(`${API_URL}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: situation }),
+        body: JSON.stringify({ question: situation.trim() }),
       });
 
       if (!res.ok) {
@@ -85,32 +79,43 @@ function App() {
   return (
     <>
       <Header />
-      <QueryInput
-        situation={situation}
-        setSituation={setSituation}
-        onSubmit={handleSubmit}
-        loading={loading}
-      />
-      <div aria-live="polite" aria-atomic="true">
-        {error && <div className="error-msg">{error}</div>}
-        {loading && <SkeletonLoader />}
-        {answer && (
-          <AnswerPanel
-            answer={answer}
-            citedSections={citedSections}
-            llmStatus={llmStatus}
-          />
-        )}
-        {results && (
-          <>
-            <ScoreSlider minScore={minScore} setMinScore={setMinScore} />
-            <ResultsList
-              results={filteredResults ?? []}
+      <main>
+        <QueryInput
+          situation={situation}
+          setSituation={setSituation}
+          onSubmit={handleSubmit}
+          loading={loading}
+        />
+        <div aria-live="polite" aria-atomic="true">
+          {error && <div className="error-msg" role="alert">{error}</div>}
+          {loading && <SkeletonLoader />}
+          {answer && (
+            <AnswerPanel
+              answer={answer}
               citedSections={citedSections}
+              llmStatus={llmStatus}
             />
-          </>
-        )}
-      </div>
+          )}
+          {results && (
+            <ResultsList results={results} citedSections={citedSections} />
+          )}
+        </div>
+      </main>
+      <footer className="site-footer">
+        <p>
+          <strong>Scope:</strong> California Civil Code sections 1940–1954 only.
+          This tool may miss relevant local rules or other California laws.
+        </p>
+        <p>
+          <strong>Sources:</strong> Statute text is sourced from California
+          Legislative Information and linked on each result card. Summaries are
+          generated from retrieved sections and may be incomplete.
+        </p>
+        <p className="footer-meta">
+          Not legal advice. For advice about your situation, contact a qualified
+          California tenant attorney or local legal aid organization.
+        </p>
+      </footer>
     </>
   );
 }

@@ -1,17 +1,17 @@
 .answer-panel {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
+  background: #26231d;
+  border: 1px solid #4a3f33;
   border-radius: 10px;
-  padding: 1.1rem 1.2rem;
-  margin-bottom: 1.5rem;
+  padding: 1.2rem 1.25rem;
+  margin-bottom: 1.75rem;
 }
 
 .answer-panel-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.9rem;
   flex-wrap: wrap;
 }
 
@@ -24,19 +24,19 @@
 
 .answer-label {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--text-muted);
+  font-size: 0.77rem;
+  color: #cfc4b5;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
 }
 
 .answer-status-badge {
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   color: #e7c48a;
-  background: rgba(196, 114, 58, 0.12);
-  border: 1px solid rgba(196, 114, 58, 0.2);
+  background: rgba(196, 114, 58, 0.1);
+  border: 1px solid rgba(196, 114, 58, 0.18);
   border-radius: 999px;
-  padding: 0.15rem 0.55rem;
+  padding: 0.18rem 0.6rem;
 }
 
 .answer-citations {
@@ -47,16 +47,23 @@
 
 .answer-citation-badge {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--accent);
-  background: rgba(196, 114, 58, 0.12);
-  border: 1px solid rgba(196, 114, 58, 0.2);
+  font-size: 0.74rem;
+  color: #ddb28f;
+  background: rgba(196, 114, 58, 0.1);
+  border: 1px solid rgba(196, 114, 58, 0.18);
   border-radius: 4px;
   padding: 0.15rem 0.45rem;
 }
 
 .answer-text {
   color: var(--text-primary);
-  line-height: 1.75;
-  font-size: 0.98rem;
+  line-height: 1.8;
+  font-size: 1rem;
+  max-width: 66ch;
+}
+
+.answer-footnote {
+  margin-top: 0.9rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }

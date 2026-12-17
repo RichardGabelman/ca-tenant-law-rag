@@ -7,13 +7,18 @@ export default function ResultsList({ results, citedSections }) {
   const citedSet = new Set(citedSections);
 
   return (
-    <>
+    <section className="results-section" aria-label="Relevant statute sections">
       <div className="results-header">
-        <span className="results-count">
-          {results.length} source{results.length !== 1 ? "s" : ""}
-        </span>
-        <div className="toggle-group" role="group" aria-label="View mode">
+        <div>
+          <h2 className="results-title">Relevant statute sections</h2>
+          <p className="results-count">
+            Showing {results.length} section{results.length !== 1 ? "s" : ""} from
+            California Civil Code §§ 1940–1954.
+          </p>
+        </div>
+        <div className="toggle-group" role="group" aria-label="Text view">
           <button
+            type="button"
             className={`toggle-btn ${viewMode === "summary" ? "active" : ""}`}
             aria-pressed={viewMode === "summary"}
             onClick={() => setViewMode("summary")}
@@ -21,17 +26,19 @@ export default function ResultsList({ results, citedSections }) {
             Summary
           </button>
           <button
+            type="button"
             className={`toggle-btn ${viewMode === "raw" ? "active" : ""}`}
             aria-pressed={viewMode === "raw"}
             onClick={() => setViewMode("raw")}
           >
-            Raw text
+            Statute text
           </button>
         </div>
       </div>
       {results.length === 0 ? (
         <p className="no-results">
-          No sections found — try reducing the minimum match score.
+          No matching sections to show. Try a different question or add more
+          details.
         </p>
       ) : (
         <div className="results-list">
@@ -45,6 +52,6 @@ export default function ResultsList({ results, citedSections }) {
           ))}
         </div>
       )}
-    </>
+    </section>
   );
 }

@@ -1,6 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400&display=swap');
-
-
 * {
   margin: 0;
   padding: 0;
@@ -8,21 +5,21 @@
 }
 
 :root {
-  --bg-base: #1C1A17;
+  --bg-base: #1c1a17;
   --bg-surface: #242118;
-  --bg-card: #2A2720;
-  --bg-card-hover: #302D25;
-  --text-primary: #F0EBE1;
-  --text-secondary: #C4B49A;
-  --text-muted: #CCC4BD;
-  --accent: #C4723A;
-  --accent-btn: #A85E2A;
-  --accent-soft: #8A7A6A;
-  --border: #3A342C;
+  --bg-card: #2a2720;
+  --bg-card-hover: #302d25;
+  --text-primary: #f0ebe1;
+  --text-secondary: #c4b49a;
+  --text-muted: #b8aea3;
+  --accent: #c4723a;
+  --accent-btn: #a85e2a;
+  --accent-soft: #8a7a6a;
+  --border: #3a342c;
   --border-accent: #5a4030;
-  --font-sans: 'DM Sans', sans-serif;
-  --font-serif: 'Lora', serif;
-  --font-mono: 'DM Mono', monospace;
+  --font-sans: "DM Sans", sans-serif;
+  --font-serif: "Lora", serif;
+  --font-mono: "DM Mono", monospace;
 }
 
 body {
@@ -37,7 +34,7 @@ body {
 #root {
   max-width: 760px;
   margin: 0 auto;
-  padding: 3rem 1.5rem 6rem;
+  padding: 3rem 1.5rem 4rem;
 }
 
 :focus-visible {
@@ -47,15 +44,46 @@ body {
 }
 
 .error-msg {
-  background: #2e1A14;
-  border: 1px solid #5A2A1A;
+  background: #2e1a14;
+  border: 1px solid #5a2a1a;
   border-radius: 6px;
-  color: #E07050;
-  font-size: 0.875rem;
-  padding: 0.75rem 1rem;
+  color: #e7a08f;
+  font-size: 0.9rem;
+  padding: 0.85rem 1rem;
   margin-bottom: 1.5rem;
 }
 
-*, *::before, *::after {
+.site-footer {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.7;
+}
+
+.site-footer p + p {
+  margin-top: 0.55rem;
+}
+
+.site-footer a {
+  color: var(--text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.site-footer a:hover {
+  color: var(--accent);
+}
+
+.footer-meta {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: #a9a197;
+}
+
+*,
+*::before,
+*::after {
   font-family: inherit;
 }

@@ -10,22 +10,19 @@ export default function ResultCard({ result, viewMode, cited }) {
   const displayText = isSummary ? result.summary : result.raw_text;
   const preview = displayText.slice(0, PREVIEW_SIZE);
   const isLong = displayText.length > PREVIEW_SIZE;
+  const score = Math.round((result.score ?? 0) * 100);
 
   return (
-    <div className={`result-card ${cited ? "result-card--cited" : ""}`}>
+    <article className={`result-card ${cited ? "result-card--cited" : ""}`}>
       <div className="card-header">
         <div className="card-header-left">
-          <h2 className="section-badge">
-            <span>§</span>
+          <h3 className="section-badge">
+            <span aria-hidden="true">§</span>
             <span className="section-num">{result.section_num}</span>
-          </h2>
-          {cited && (
-            <span className="cited-badge" aria-label="Used in answer">
-              cited
-            </span>
-          )}
-          <span className="score-badge">
-            {Math.round(result.score * 100)}% match
+          </h3>
+          {cited && <span className="cited-badge">Cited in summary</span>}
+          <span className="score-badge" title="Similarity score from retrieval">
+            Relevance {score}%
           </span>
         </div>
         <a
@@ -33,29 +30,31 @@ export default function ResultCard({ result, viewMode, cited }) {
           className="citation-link"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`View § ${result.section_num} on leginfo.legislature.ca.gov`}
+          aria-label={`View Civil Code section ${result.section_num} on leginfo.legislature.ca.gov`}
+          title={result.citation_url}
         >
-          leginfo.legislature.ca.gov ↗
+          Official text ↗
         </a>
       </div>
       <div className="card-body">
         <p className={isSummary ? "summary-text" : "raw-text"}>
-          {expanded || !isLong ? displayText : preview + "..."}
+          {expanded || !isLong ? displayText : `${preview}...`}
         </p>
         {isLong && (
           <button
+            type="button"
             className="expand-btn"
             onClick={() => setExpanded((e) => !e)}
             aria-label={
               expanded
                 ? `Show less of § ${result.section_num}`
-                : `Read full text of § ${result.section_num}`
+                : `Show full text for § ${result.section_num}`
             }
           >
-            {expanded ? "Show less" : "Read more"}
+            {expanded ? "Show less" : "Show more"}
           </button>
         )}
       </div>
-    </div>
+    </article>
   );
 }
