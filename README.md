@@ -87,7 +87,7 @@ California tenant law is dense, scattered across different code sections, and di
 </p>
 
 <p>
-<b>California Tenant Rights RAG</b> makes that body of law searchable in plain English. Describe your situation and the app returns a plain-language answer citing the specific sections of the California Civil and Health & Safety Code it drew from, alongside source cards with direct links to the official legislative text.
+<b>California Tenant Rights RAG</b> makes that body of law searchable in plain English. Describe your situation and the app returns a plain-language answer citing the specific sections of the California Civil Code it drew from, alongside source cards with direct links to the official legislative text.
 </p>
 
 <p>
@@ -141,12 +141,17 @@ To get a local copy up and running follow these steps.
    pip install -r requirements-prod.txt
 ```
 
-4. Create a `.env` file in `/backend`
+4. Create a `.env` file in `/backend` (see `backend/.env.example`)
 
 ```
    CHROMA_DIR=./chroma_db
    ALLOWED_ORIGINS=http://localhost:5173
+   GROQ_API_KEY=your_groq_api_key_here
+   # Optional:
+   # RAG_MODEL=openai/gpt-oss-120b
 ```
+
+`GROQ_API_KEY` is required for the `/ask` endpoint (AI-generated answers). Keep it local/server-side and never commit a real key.
 
 5. Start the backend
 
@@ -161,7 +166,7 @@ To get a local copy up and running follow these steps.
    npm install
 ```
 
-7. Create a `.env` file in `/frontend`
+7. Create a `.env` file in `/frontend` (see `frontend/.env.example`)
 
 ```
    VITE_API_URL=http://localhost:8000
@@ -206,7 +211,7 @@ Try the live app at [calitenantrights.richardgabelman.com](https://calitenantrig
 
 ## License
 
-Distributed under the MIT. See `LICENSE` for more information.
+Distributed under the MIT License. See `LICENSE` for more information.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
