@@ -1,10 +1,15 @@
 import "./AnswerPanel.css";
 
-export default function AnswerPanel({ answer, citedSections }) {
+export default function AnswerPanel({ answer, citedSections, llmStatus }) {
   return (
     <div className="answer-panel" role="region" aria-label="Answer">
       <div className="answer-panel-header">
-        <span className="answer-label">Answer</span>
+        <div className="answer-label-group">
+          <span className="answer-label">Answer</span>
+          {llmStatus === "fallback" && (
+            <span className="answer-status-badge">AI summary unavailable</span>
+          )}
+        </div>
         {citedSections.length > 0 && (
           <div className="answer-citations" aria-label="Cited sections">
             {citedSections.map((sec) => (
