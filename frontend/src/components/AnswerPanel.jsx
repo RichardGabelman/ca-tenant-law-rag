@@ -2,21 +2,22 @@ import "./AnswerPanel.css";
 
 export default function AnswerPanel({ answer, citedSections, llmStatus }) {
   return (
-    <div className="answer-panel" role="region" aria-label="Summary">
+    <section className="answer-panel" aria-labelledby="summary-heading">
       <div className="answer-panel-header">
         <div className="answer-label-group">
-          <span className="answer-label">Summary</span>
+          <h2 className="answer-label" id="summary-heading">Summary</h2>
           {llmStatus === "fallback" && (
-            <span className="answer-status-badge">
+            <p className="answer-status-badge">
               Summary unavailable — showing matched statutes
-            </span>
+            </p>
           )}
         </div>
         {citedSections.length > 0 && (
           <div className="answer-citations" aria-label="Sections cited in summary">
+            <span className="sr-only">Sections cited in summary:</span>
             {citedSections.map((sec) => (
               <span key={sec} className="answer-citation-badge">
-                § {sec}
+                <span className="sr-only">Section </span>§ {sec}
               </span>
             ))}
           </div>
@@ -26,6 +27,6 @@ export default function AnswerPanel({ answer, citedSections, llmStatus }) {
       <p className="answer-footnote">
         Review the statute text below before relying on this summary.
       </p>
-    </div>
+    </section>
   );
 }

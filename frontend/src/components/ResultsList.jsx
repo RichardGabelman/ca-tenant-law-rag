@@ -7,10 +7,10 @@ export default function ResultsList({ results, citedSections }) {
   const citedSet = new Set(citedSections);
 
   return (
-    <section className="results-section" aria-label="Relevant statute sections">
+    <section className="results-section" aria-labelledby="results-heading">
       <div className="results-header">
         <div>
-          <h2 className="results-title">Relevant statute sections</h2>
+          <h2 className="results-title" id="results-heading">Relevant statute sections</h2>
           <p className="results-count">
             Showing {results.length} section{results.length !== 1 ? "s" : ""} from
             California Civil Code §§ 1940–1954.

@@ -38,6 +38,7 @@ function App() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [llmStatus, setLlmStatus] = useState("ok");
+  const [statusMessage, setStatusMessage] = useState("");
 
   async function handleSubmit() {
     if (!situation.trim() || loading) return;
@@ -47,6 +48,7 @@ function App() {
     setResults(null);
     setError(null);
     setLlmStatus("ok");
+    setStatusMessage("Searching for relevant statute sections.");
 
     try {
       const res = await fetch(`${API_URL}/ask`, {
@@ -65,12 +67,28 @@ function App() {
       }
 
       const data = await res.json();
+      const nextResults = Array.isArray(data.context_sections)
+        ? data.context_sections
+        : [];
+      const nextStatus = data.llm_status || "ok";
       setAnswer(data.answer);
-      setCitedSections(Array.isArray(data.cited_sections) ? data.cited_sections : []);
-      setResults(Array.isArray(data.context_sections) ? data.context_sections : []);
-      setLlmStatus(data.llm_status || "ok");
+      setCitedSections(
+        Array.isArray(data.cited_sections) ? data.cited_sections : [],
+      );
+      setResults(nextResults);
+      setLlmStatus(nextStatus);
+      const fallbackNote =
+        nextStatus === "fallback"
+          ? " Summary unavailable; showing matched statutes."
+          : "";
+      setStatusMessage(
+        `Results loaded. ${nextResults.length} section${nextResults.length === 1 ? "" : "s"} found.${fallbackNote}`,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong.");
+      const message =
+        err instanceof Error ? err.message : "Something went wrong.";
+      setError(message);
+      setStatusMessage("");
     } finally {
       setLoading(false);
     }
@@ -78,28 +96,35 @@ function App() {
 
   return (
     <>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <Header />
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <QueryInput
           situation={situation}
           setSituation={setSituation}
           onSubmit={handleSubmit}
           loading={loading}
+          error={error}
         />
-        <div aria-live="polite" aria-atomic="true">
-          {error && <div className="error-msg" role="alert">{error}</div>}
-          {loading && <SkeletonLoader />}
-          {answer && (
-            <AnswerPanel
-              answer={answer}
-              citedSections={citedSections}
-              llmStatus={llmStatus}
-            />
-          )}
-          {results && (
-            <ResultsList results={results} citedSections={citedSections} />
-          )}
-        </div>
+        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {statusMessage}
+        </p>
+        {error && (
+          <div className="error-msg" role="alert" id="query-error">
+            {error}
+          </div>
+        )}
+        {loading && <SkeletonLoader />}
+        {answer && (
+          <AnswerPanel
+            answer={answer}
+            citedSections={citedSections}
+            llmStatus={llmStatus}
+          />
+        )}
+        {results && <ResultsList results={results} citedSections={citedSections} />}
       </main>
       <footer className="site-footer">
         <p>

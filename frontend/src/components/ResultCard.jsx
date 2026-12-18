@@ -17,23 +17,26 @@ export default function ResultCard({ result, viewMode, cited }) {
       <div className="card-header">
         <div className="card-header-left">
           <h3 className="section-badge">
+            <span className="sr-only">Section </span>
             <span aria-hidden="true">§</span>
             <span className="section-num">{result.section_num}</span>
           </h3>
-          {cited && <span className="cited-badge">Cited in summary</span>}
-          <span className="score-badge" title="Similarity score from retrieval">
+          {cited && <p className="cited-badge">Cited in summary</p>}
+          <p className="score-badge">
+            <span className="sr-only">Retrieval relevance: </span>
             Relevance {score}%
-          </span>
+          </p>
         </div>
         <a
           href={result.citation_url}
           className="citation-link"
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`View Civil Code section ${result.section_num} on leginfo.legislature.ca.gov`}
+          aria-label={`View Civil Code section ${result.section_num} on leginfo.legislature.ca.gov (opens in new tab)`}
           title={result.citation_url}
         >
-          Official text ↗
+          Official text <span aria-hidden="true">↗</span>
+          <span className="sr-only">(opens in new tab)</span>
         </a>
       </div>
       <div className="card-body">
@@ -45,6 +48,7 @@ export default function ResultCard({ result, viewMode, cited }) {
             type="button"
             className="expand-btn"
             onClick={() => setExpanded((e) => !e)}
+            aria-expanded={expanded}
             aria-label={
               expanded
                 ? `Show less of § ${result.section_num}`

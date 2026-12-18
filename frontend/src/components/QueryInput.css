@@ -2,6 +2,10 @@
   margin-bottom: 2.5rem;
 }
 
+.query-form {
+  margin: 0;
+}
+
 .input-label-row {
   display: flex;
   justify-content: space-between;
@@ -27,7 +31,7 @@
 .situation-input {
   width: 100%;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
+  border: 1px solid #5a5348;
   border-radius: 8px;
   color: var(--text-primary);
   font-size: 0.96rem;
@@ -36,15 +40,18 @@
   resize: vertical;
   min-height: 132px;
   transition: border-color 0.2s;
-  outline: none;
 }
 
 .situation-input::placeholder {
   color: #9f968b;
 }
 
-.situation-input:focus {
-  border-color: var(--accent-soft);
+.situation-input:hover {
+  border-color: #7a7266;
+}
+
+.situation-input:focus-visible {
+  border-color: var(--accent);
 }
 
 .input-footer {
@@ -86,8 +93,8 @@
 
 .submit-btn:disabled {
   background: #6d6258;
+  color: #f3eee8;
   cursor: not-allowed;
-  opacity: 0.72;
 }
 
 .input-hint {
@@ -100,7 +107,7 @@
 .example-prompts {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem 0.6rem;
   margin-top: 1.15rem;
 }
@@ -109,11 +116,19 @@
   font-size: 0.78rem;
   color: var(--text-muted);
   margin-right: 0.15rem;
+  padding-top: 0.35rem;
+}
+
+.example-prompt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.6rem;
+  flex: 1;
 }
 
 .prompt-btn {
   background: transparent;
-  border: 1px solid #3e3730;
+  border: 1px solid #5a5348;
   border-radius: 999px;
   color: #c9beb0;
   font-size: 0.76rem;
