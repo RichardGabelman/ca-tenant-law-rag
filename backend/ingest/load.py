@@ -1,22 +1,35 @@
-"""Loads and filters California Civil Code sections from the pubinfo dataset."""
+"""Loads and filters California law sections from the pubinfo dataset."""
 
 import os
+
 import pandas as pd
 from dotenv import load_dotenv
+
 from ingest.parse import parse_lob
 
 load_dotenv()
 
 PUBINFO_DIR = os.getenv("PUBINFO_DIR", "../../pubinfo_2025")
-CA_LEGINFO_URL = (
-    "https://leginfo.legislature.ca.gov"
-    "/faces/codes_displaySection.xhtml"
-    "?lawCode=CIV&sectionNum="
+CA_LEGINFO_BASE_URL = (
+    "https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml"
 )
+DEFAULT_CODE = "CIV"
+DEFAULT_MIN_SECTION = 1940.0
+DEFAULT_MAX_SECTION = 1954.0
 
 
-def load_tenant_sections(pubinfo_dir: str = PUBINFO_DIR) -> pd.DataFrame:
-    """Filters LAW_SECTION_TBL to Civil Code sections 1940-1954."""
+def citation_url(section_num: str, code: str = DEFAULT_CODE) -> str:
+    return f"{CA_LEGINFO_BASE_URL}?lawCode={code}&sectionNum={section_num}"
+
+
+def load_tenant_sections(
+    pubinfo_dir: str = PUBINFO_DIR,
+    *,
+    code: str = DEFAULT_CODE,
+    min_section: float = DEFAULT_MIN_SECTION,
+    max_section: float = DEFAULT_MAX_SECTION,
+) -> pd.DataFrame:
+    """Filters LAW_SECTION_TBL to the configured code/section range."""
     df = pd.read_csv(
         os.path.join(pubinfo_dir, "LAW_SECTION_TBL.dat"),
         sep="\t",
@@ -44,21 +57,39 @@ def load_tenant_sections(pubinfo_dir: str = PUBINFO_DIR) -> pd.DataFrame:
         "updated_at",
     ]
 
-    civ = df[df["code"] == "`CIV`"].copy()
-    civ["section_num_clean"] = civ["section_num"].str.strip("`").str.rstrip(".")
-    civ["section_num_float"] = pd.to_numeric(civ["section_num_clean"], errors="coerce")
+    code_token = f"`{code}`"
+    filtered = df[df["code"] == code_token].copy()
+    filtered["section_num_clean"] = (
+        filtered["section_num"].str.strip("`").str.rstrip(".")
+    )
+    filtered["section_num_float"] = pd.to_numeric(
+        filtered["section_num_clean"], errors="coerce"
+    )
 
-    tenant = civ[civ["section_num_float"].between(1940, 1954)].copy()
-    tenant = tenant.sort_values("section_num_float")
-    return tenant
+    selected = filtered[
+        filtered["section_num_float"].between(min_section, max_section)
+    ].copy()
+    selected = selected.sort_values("section_num_float")
+    return selected
 
 
-def build_chunks(pubinfo_dir: str = PUBINFO_DIR) -> list[dict]:
-    """Parse all tenant rights sections into embeddable chunks."""
-    tenant = load_tenant_sections(pubinfo_dir)
+def build_chunks(
+    pubinfo_dir: str = PUBINFO_DIR,
+    *,
+    code: str = DEFAULT_CODE,
+    min_section: float = DEFAULT_MIN_SECTION,
+    max_section: float = DEFAULT_MAX_SECTION,
+) -> list[dict]:
+    """Parse all selected sections into embeddable chunks."""
+    sections = load_tenant_sections(
+        pubinfo_dir,
+        code=code,
+        min_section=min_section,
+        max_section=max_section,
+    )
     chunks = []
 
-    for _, row in tenant.iterrows():
+    for _, row in sections.iterrows():
         section_num = row["section_num_clean"]
         lob_path = os.path.join(pubinfo_dir, row["lob_file"])
 
@@ -72,7 +103,8 @@ def build_chunks(pubinfo_dir: str = PUBINFO_DIR) -> list[dict]:
                 else "",
                 "full_text": parsed["full_text"],
                 "subdivisions": parsed["subdivisions"],
-                "citation_url": CA_LEGINFO_URL + section_num,
+                "citation_url": citation_url(section_num, code=code),
+                "code": code,
             }
             chunks.append(chunk)
         except (FileNotFoundError, ValueError) as e:

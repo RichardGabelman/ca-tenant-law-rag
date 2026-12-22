@@ -1,23 +1,26 @@
-"""Generates plain-English summaries and example questions for each Civil Code chunk"""
+"""Generates plain-English summaries and example questions for each law chunk."""
 
+import json
 import os
 import time
-import json
-from groq import Groq
+
 from dotenv import load_dotenv
+from groq import Groq
+
 from ingest.load import build_chunks
 
 load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-MODEL = "meta-llama/llama-4-scout-17b-16e-instruct"
-DELAY_SECONDS = 3
+MODEL = os.getenv("ENRICH_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+DELAY_SECONDS = float(os.getenv("ENRICH_DELAY_SECONDS", "3"))
 
 
 def build_prompt(chunk: dict) -> str:
+    code = chunk.get("code", "CIV")
     return f"""You are helping build a legal information tool for California tenants.
 
-Below is the full text of California Civil Code § {chunk["section_num"]}.
+Below is the full text of California {code} § {chunk["section_num"]}.
 
 Your task is to produce two things:
 1. A plain-English summary (3-5 sentences) that a non-lawyer renter could understand. Cover the key rights and obligations this section establishes.
@@ -35,20 +38,68 @@ Respond ONLY with a JSON object in exactly this format, no preamble, no markdown
   ]
 }}
 
-Civil Code § {chunk["section_num"]}:
+California {code} § {chunk["section_num"]}:
 {chunk["full_text"]}"""
 
 
-def enrich_chunks(chunks: list[dict]) -> list[dict]:
-    client = Groq(api_key=GROQ_API_KEY)
+def _cache_path(cache_dir: str | None, section_num: str) -> str | None:
+    if not cache_dir:
+        return None
+    os.makedirs(cache_dir, exist_ok=True)
+    safe = section_num.replace("/", "_")
+    return os.path.join(cache_dir, f"{safe}.json")
+
+
+def _load_cached(cache_dir: str | None, section_num: str) -> dict | None:
+    path = _cache_path(cache_dir, section_num)
+    if not path or not os.path.exists(path):
+        return None
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data.get("summary"), str) and isinstance(data.get("questions"), list):
+        return data
+    return None
+
+
+def _save_cached(cache_dir: str | None, section_num: str, data: dict) -> None:
+    path = _cache_path(cache_dir, section_num)
+    if not path:
+        return
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def enrich_chunks(
+    chunks: list[dict],
+    *,
+    cache_dir: str | None = None,
+    delay_seconds: float = DELAY_SECONDS,
+    model: str = MODEL,
+) -> list[dict]:
+    client = None
     enriched = []
 
     for i, chunk in enumerate(chunks):
-        print(f"[{i + 1}/{len(chunks)}] § {chunk['section_num']}...")
+        section_num = chunk["section_num"]
+        cached = _load_cached(cache_dir, section_num)
+        if cached:
+            chunk["summary"] = cached["summary"]
+            chunk["questions"] = cached["questions"]
+            enriched.append(chunk)
+            print(f"[{i + 1}/{len(chunks)}] § {section_num}... cached")
+            continue
+
+        print(f"[{i + 1}/{len(chunks)}] § {section_num}...")
+        if client is None:
+            if not GROQ_API_KEY:
+                raise RuntimeError("GROQ_API_KEY is required for enrichment")
+            client = Groq(api_key=GROQ_API_KEY)
 
         try:
             response = client.chat.completions.create(
-                model=MODEL,
+                model=model,
                 messages=[{"role": "user", "content": build_prompt(chunk)}],
                 temperature=0.3,
                 max_tokens=500,
@@ -57,21 +108,30 @@ def enrich_chunks(chunks: list[dict]) -> list[dict]:
 
             raw = str(response.choices[0].message.content)
             data = json.loads(raw)
+            if not isinstance(data.get("summary"), str) or not isinstance(
+                data.get("questions"), list
+            ):
+                raise ValueError("missing summary/questions")
 
             chunk["summary"] = data["summary"]
-            chunk["questions"] = data["questions"]
+            chunk["questions"] = [str(q) for q in data["questions"]]
+            _save_cached(
+                cache_dir,
+                section_num,
+                {"summary": chunk["summary"], "questions": chunk["questions"]},
+            )
             enriched.append(chunk)
-            print(f" OK summary + {len(data['questions'])} questions")
+            print(f" OK summary + {len(chunk['questions'])} questions")
 
-        except (json.JSONDecodeError, KeyError) as e:
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
             print(f" parse error - {e}, skipping")
         except Exception as e:
             print(f" API error - {e}, skipping")
 
         if i < len(chunks) - 1:
-            time.sleep(DELAY_SECONDS)
+            time.sleep(delay_seconds)
 
-    print(f"\nEnriched {len(enriched) / len(chunks)} chunks")
+    print(f"\nEnriched {len(enriched)}/{len(chunks)} chunks")
     return enriched
 
 
