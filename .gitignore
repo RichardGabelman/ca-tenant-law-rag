@@ -1,8 +1,10 @@
 # The data folder pre-processing
 pubinfo_2025/
+data/
 
 # Vector db
 chroma_db/
+backend/chroma_db.next/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
