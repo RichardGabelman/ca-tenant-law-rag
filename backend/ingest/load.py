@@ -22,12 +22,16 @@ def citation_url(section_num: str, code: str = DEFAULT_CODE) -> str:
 
 def parse_lob(lob_path: str) -> dict:
     """Parse a California Legislative LOB file into structured text."""
-    from bs4 import BeautifulSoup
+    from bs4 import BeautifulSoup, FeatureNotFound
 
     with open(lob_path, "rb") as f:
         content = f.read().decode("utf-8", errors="replace")
 
-    soup = BeautifulSoup(content, "xml")
+    try:
+        soup = BeautifulSoup(content, "xml")
+    except FeatureNotFound:
+        # lxml is preferred for XML; fall back to the stdlib-backed parser if absent.
+        soup = BeautifulSoup(content, "html.parser")
     subdivisions = []
     full_text_parts = []
 
@@ -108,6 +112,7 @@ def build_chunks(
         max_section=max_section,
     )
     chunks = []
+    errors = []
 
     for _, row in sections.iterrows():
         section_num = row["section_num_clean"]
@@ -128,6 +133,14 @@ def build_chunks(
             }
             chunks.append(chunk)
         except (FileNotFoundError, ValueError) as e:
+            errors.append(f"{section_num} - {e}")
             print(f"{section_num} - {e}")
+
+    if errors:
+        print(f"Failed to parse {len(errors)}/{len(sections)} sections")
+    if not chunks and len(sections):
+        raise RuntimeError(
+            f"Failed to parse any of the {len(sections)} sections; first errors: {errors[:3]}"
+        )
 
     return chunks

@@ -10,3 +10,4 @@ sentence-transformers==5.2.3
 # Ingestion/refresh dependencies (backend/scripts/refresh_corpus.py)
 pandas==2.3.3
 beautifulsoup4==4.14.3
+lxml==6.0.2
