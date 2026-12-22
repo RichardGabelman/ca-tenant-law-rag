@@ -17,7 +17,6 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 import urllib.request
 import zipfile
 from dataclasses import dataclass
@@ -68,32 +67,65 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--source-url", help="Explicit pubinfo_YYYY.zip URL to download")
     p.add_argument("--year", type=int, help="Specific pubinfo year to use (e.g. 2027)")
-    p.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR), help="Local data/cache directory")
-    p.add_argument("--pubinfo-dir", help="Existing extracted pubinfo directory to use/build from")
-    p.add_argument("--cache-dir", help="Cache dir for per-section enrichment JSON (default: <data-dir>/enrichment_cache)")
-    p.add_argument("--chroma-out", help="Output Chroma directory (default: <data-dir>/chroma_db.next)")
+    p.add_argument(
+        "--data-dir", default=str(DEFAULT_DATA_DIR), help="Local data/cache directory"
+    )
+    p.add_argument(
+        "--pubinfo-dir", help="Existing extracted pubinfo directory to use/build from"
+    )
+    p.add_argument(
+        "--cache-dir",
+        help="Cache dir for per-section enrichment JSON (default: <data-dir>/enrichment_cache)",
+    )
+    p.add_argument(
+        "--chroma-out",
+        help="Output Chroma directory (default: <data-dir>/chroma_db.next)",
+    )
     p.add_argument("--collection", default="tenant_rights")
     p.add_argument("--code", default=DEFAULT_CODE)
     p.add_argument("--min-section", type=float, default=DEFAULT_MIN_SECTION)
     p.add_argument("--max-section", type=float, default=DEFAULT_MAX_SECTION)
     p.add_argument("--embed-model", default=EMBED_MODEL_NAME)
-    p.add_argument("--enrich-model", default=os.getenv("ENRICH_MODEL", ENRICH_MODEL_NAME))
+    p.add_argument(
+        "--enrich-model", default=os.getenv("ENRICH_MODEL", ENRICH_MODEL_NAME)
+    )
     p.add_argument("--download-only", action="store_true")
     p.add_argument("--extract-only", action="store_true")
-    p.add_argument("--build-only", action="store_true", help="Skip download/extract; requires --pubinfo-dir")
+    p.add_argument(
+        "--build-only",
+        action="store_true",
+        help="Skip download/extract; requires --pubinfo-dir",
+    )
     p.add_argument("--skip-build", action="store_true")
-    p.add_argument("--local-only", action="store_true", help="Do not deploy (default behavior unless --deploy)")
-    p.add_argument("--deploy", action="store_true", help="Rsync built DB to VPS and restart service")
+    p.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Do not deploy (default behavior unless --deploy)",
+    )
+    p.add_argument(
+        "--deploy",
+        action="store_true",
+        help="Rsync built DB to VPS and restart service",
+    )
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--force-download", action="store_true")
-    p.add_argument("--keep-existing-chroma", action="store_true", help="Do not delete --chroma-out before build")
+    p.add_argument(
+        "--keep-existing-chroma",
+        action="store_true",
+        help="Do not delete --chroma-out before build",
+    )
 
     # Deploy settings (defaults match existing workflow/layout)
     p.add_argument("--vps-host", default=os.getenv("VPS_HOST", ""))
     p.add_argument("--vps-user", default=os.getenv("VPS_USER", ""))
     p.add_argument("--vps-port", default=os.getenv("VPS_PORT", "22"))
-    p.add_argument("--vps-app-dir", default=os.getenv("VPS_APP_DIR", "~/ca-tenant-law-rag/backend"))
-    p.add_argument("--vps-chroma-dir", default=os.getenv("VPS_CHROMA_DIR", "~/ca-tenant-law-rag/backend/chroma_db"))
+    p.add_argument(
+        "--vps-app-dir", default=os.getenv("VPS_APP_DIR", "~/ca-tenant-law-rag/backend")
+    )
+    p.add_argument(
+        "--vps-chroma-dir",
+        default=os.getenv("VPS_CHROMA_DIR", "~/ca-tenant-law-rag/backend/chroma_db"),
+    )
     p.add_argument("--pm2-name", default=os.getenv("PM2_NAME", "tenant-backend"))
     p.add_argument("--ssh-key", default=os.getenv("VPS_SSH_KEY", ""))
     return p.parse_args()
@@ -105,7 +137,9 @@ def http_head(url: str) -> dict[str, str]:
         return {k.lower(): v for k, v in resp.headers.items()}
 
 
-def discover_source_zip(*, year: int | None = None, source_url: str | None = None) -> SourceZip:
+def discover_source_zip(
+    *, year: int | None = None, source_url: str | None = None
+) -> SourceZip:
     if source_url:
         name = source_url.rstrip("/").split("/")[-1]
         m = name.replace("pubinfo_", "").replace(".zip", "")
@@ -133,12 +167,16 @@ def discover_source_zip(*, year: int | None = None, source_url: str | None = Non
     # Session zips (pubinfo_YYYY.zip) contain LAW_SECTION_TBL.dat; daily zips do not.
     # Pick the highest-year session zip by default.
     y = max(set(years))
-    candidate = SourceZip(name=f"pubinfo_{y}.zip", url=f"{DOWNLOAD_BASE}/pubinfo_{y}.zip", year=y)
+    candidate = SourceZip(
+        name=f"pubinfo_{y}.zip", url=f"{DOWNLOAD_BASE}/pubinfo_{y}.zip", year=y
+    )
     log(f"Selected source: {candidate.name}")
     return candidate
 
 
-def download_file(url: str, dest: Path, *, force: bool = False, dry_run: bool = False) -> Path:
+def download_file(
+    url: str, dest: Path, *, force: bool = False, dry_run: bool = False
+) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.exists() and not force:
         head = http_head(url)
@@ -167,17 +205,23 @@ def download_file(url: str, dest: Path, *, force: bool = False, dry_run: bool = 
             if total:
                 pct = int(downloaded * 100 / total)
                 if pct >= last_pct + 5:
-                    log(f"  downloading {dest.name}: {pct}% ({downloaded}/{total} bytes)")
+                    log(
+                        f"  downloading {dest.name}: {pct}% ({downloaded}/{total} bytes)"
+                    )
                     last_pct = pct
     os.replace(tmp, dest)
     log(f"Downloaded: {dest} ({dest.stat().st_size} bytes)")
     return dest
 
 
-def selected_lob_names(pubinfo_dir: Path, *, code: str, min_section: float, max_section: float) -> list[str]:
+def selected_lob_names(
+    pubinfo_dir: Path, *, code: str, min_section: float, max_section: float
+) -> list[str]:
     from ingest.load import load_tenant_sections
 
-    df = load_tenant_sections(str(pubinfo_dir), code=code, min_section=min_section, max_section=max_section)
+    df = load_tenant_sections(
+        str(pubinfo_dir), code=code, min_section=min_section, max_section=max_section
+    )
     lobs = [str(x) for x in df["lob_file"].tolist() if isinstance(x, str) and x]
     if not lobs:
         raise RuntimeError(
@@ -196,7 +240,9 @@ def extract_needed(
     dry_run: bool = False,
 ) -> Path:
     if dry_run:
-        log(f"[dry-run] would extract LAW_SECTION_TBL.dat + selected lobs from {zip_path} to {out_dir}")
+        log(
+            f"[dry-run] would extract LAW_SECTION_TBL.dat + selected lobs from {zip_path} to {out_dir}"
+        )
         return out_dir
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -206,16 +252,23 @@ def extract_needed(
             raise RuntimeError(f"LAW_SECTION_TBL.dat not found in {zip_path}")
         # Extract LAW_SECTION_TBL.dat first so we can compute the selected LOBs.
         target = out_dir / "LAW_SECTION_TBL.dat"
-        if not target.exists() or target.stat().st_size != zf.getinfo("LAW_SECTION_TBL.dat").file_size:
+        if (
+            not target.exists()
+            or target.stat().st_size != zf.getinfo("LAW_SECTION_TBL.dat").file_size
+        ):
             log("Extracting LAW_SECTION_TBL.dat")
             zf.extract("LAW_SECTION_TBL.dat", out_dir)
         else:
             log("LAW_SECTION_TBL.dat already extracted")
 
-        lobs = selected_lob_names(out_dir, code=code, min_section=min_section, max_section=max_section)
+        lobs = selected_lob_names(
+            out_dir, code=code, min_section=min_section, max_section=max_section
+        )
         missing = [lob for lob in lobs if lob not in names]
         if missing:
-            raise RuntimeError(f"Selected LOBs missing from zip: {missing[:5]}{'...' if len(missing) > 5 else ''}")
+            raise RuntimeError(
+                f"Selected LOBs missing from zip: {missing[:5]}{'...' if len(missing) > 5 else ''}"
+            )
 
         extracted = 0
         skipped = 0
@@ -227,7 +280,9 @@ def extract_needed(
                 continue
             zf.extract(lob, out_dir)
             extracted += 1
-        log(f"LOBs: {len(lobs)} selected, {extracted} extracted, {skipped} already present")
+        log(
+            f"LOBs: {len(lobs)} selected, {extracted} extracted, {skipped} already present"
+        )
     return out_dir
 
 
@@ -253,7 +308,9 @@ def build_manifest(
 ) -> dict:
     from ingest.load import load_tenant_sections
 
-    sections = load_tenant_sections(str(pubinfo_dir), code=code, min_section=min_section, max_section=max_section)
+    sections = load_tenant_sections(
+        str(pubinfo_dir), code=code, min_section=min_section, max_section=max_section
+    )
     manifest = {
         "built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "source": {
@@ -261,7 +318,9 @@ def build_manifest(
             "url": source.url if source else None,
             "year": source.year if source else None,
             "zip_path": str(zip_path) if zip_path else None,
-            "zip_sha256": sha256_file(zip_path) if zip_path and zip_path.exists() else None,
+            "zip_sha256": sha256_file(zip_path)
+            if zip_path and zip_path.exists()
+            else None,
         },
         "pubinfo_dir": str(pubinfo_dir),
         "scope": {"code": code, "min_section": min_section, "max_section": max_section},
@@ -286,7 +345,9 @@ def smoke_test(chroma_dir: Path, collection_name: str) -> dict:
     count = collection.count()
     model = SentenceTransformer(EMBED_MODEL_NAME)
     embedding = model.encode("My landlord hasn't returned my security deposit").tolist()
-    res = collection.query(query_embeddings=[embedding], n_results=5, include=["metadatas", "distances"])
+    res = collection.query(
+        query_embeddings=[embedding], n_results=5, include=["metadatas", "distances"]
+    )
     metas = (res.get("metadatas") or [[]])[0]
     sections = []
     for m in metas:
@@ -296,7 +357,9 @@ def smoke_test(chroma_dir: Path, collection_name: str) -> dict:
     return {"count": count, "top_sections": sections}
 
 
-def run(cmd: list[str], *, dry_run: bool = False, check: bool = True) -> subprocess.CompletedProcess:
+def run(
+    cmd: list[str], *, dry_run: bool = False, check: bool = True
+) -> subprocess.CompletedProcess:
     printable = " ".join(subprocess.list2cmdline([c]) for c in cmd)
     log(f"$ {printable}")
     if dry_run:
@@ -328,8 +391,29 @@ def deploy(
     remote_next = remote_chroma_dir.rstrip("/") + ".next"
     remote_old = remote_chroma_dir.rstrip("/") + ".prev"
 
-    run(["rsync", "-az", "--delete", "-e", f"ssh -p {port}" + (f" -i {ssh_key}" if ssh_key else ""), f"{chroma_dir}/", f"{target}:{remote_next}/"], dry_run=dry_run)
-    run(["rsync", "-az", "-e", f"ssh -p {port}" + (f" -i {ssh_key}" if ssh_key else ""), str(manifest_path), f"{target}:{remote_next}/manifest.json"], dry_run=dry_run)
+    run(
+        [
+            "rsync",
+            "-az",
+            "--delete",
+            "-e",
+            f"ssh -p {port}" + (f" -i {ssh_key}" if ssh_key else ""),
+            f"{chroma_dir}/",
+            f"{target}:{remote_next}/",
+        ],
+        dry_run=dry_run,
+    )
+    run(
+        [
+            "rsync",
+            "-az",
+            "-e",
+            f"ssh -p {port}" + (f" -i {ssh_key}" if ssh_key else ""),
+            str(manifest_path),
+            f"{target}:{remote_next}/manifest.json",
+        ],
+        dry_run=dry_run,
+    )
 
     remote_script = f"""
 set -euo pipefail
@@ -362,8 +446,16 @@ def main() -> int:
     args = parse_args()
     data_dir = Path(args.data_dir).resolve()
     downloads_dir = data_dir / "downloads"
-    cache_dir = Path(args.cache_dir).resolve() if args.cache_dir else (data_dir / "enrichment_cache")
-    chroma_out = Path(args.chroma_out).resolve() if args.chroma_out else (data_dir / "chroma_db.next")
+    cache_dir = (
+        Path(args.cache_dir).resolve()
+        if args.cache_dir
+        else (data_dir / "enrichment_cache")
+    )
+    chroma_out = (
+        Path(args.chroma_out).resolve()
+        if args.chroma_out
+        else (data_dir / "chroma_db.next")
+    )
 
     source: SourceZip | None = None
     zip_path: Path | None = None
@@ -376,10 +468,20 @@ def main() -> int:
     if not args.build_only:
         source = discover_source_zip(year=args.year, source_url=args.source_url)
         zip_path = downloads_dir / source.name
-        if not args.skip_build or args.download_only or args.extract_only or not pubinfo_dir:
+        if (
+            not args.skip_build
+            or args.download_only
+            or args.extract_only
+            or not pubinfo_dir
+        ):
             # Only download when we need to extract/build and don't already have an explicit pubinfo dir.
             if not pubinfo_dir or args.download_only or args.extract_only:
-                download_file(source.url, zip_path, force=args.force_download, dry_run=args.dry_run)
+                download_file(
+                    source.url,
+                    zip_path,
+                    force=args.force_download,
+                    dry_run=args.dry_run,
+                )
 
         if pubinfo_dir is None:
             pubinfo_dir = (data_dir / f"pubinfo_{source.year}").resolve()
@@ -387,7 +489,9 @@ def main() -> int:
             if not zip_path.exists() and not args.dry_run:
                 # If using an explicit pubinfo dir, zip may not exist; that's fine.
                 if not pubinfo_dir.exists():
-                    raise RuntimeError(f"No zip at {zip_path} and pubinfo dir missing: {pubinfo_dir}")
+                    raise RuntimeError(
+                        f"No zip at {zip_path} and pubinfo dir missing: {pubinfo_dir}"
+                    )
             if zip_path.exists():
                 extract_needed(
                     zip_path,
@@ -446,9 +550,18 @@ def main() -> int:
     if args.dry_run:
         manifest = {
             "built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-            "source": {"name": source.name if source else None, "url": source.url if source else None, "year": source.year if source else None, "zip_path": str(zip_path) if zip_path else None},
+            "source": {
+                "name": source.name if source else None,
+                "url": source.url if source else None,
+                "year": source.year if source else None,
+                "zip_path": str(zip_path) if zip_path else None,
+            },
             "pubinfo_dir": str(pubinfo_dir),
-            "scope": {"code": args.code, "min_section": args.min_section, "max_section": args.max_section},
+            "scope": {
+                "code": args.code,
+                "min_section": args.min_section,
+                "max_section": args.max_section,
+            },
             "build": build_result,
             "dry_run": True,
         }
@@ -475,7 +588,9 @@ def main() -> int:
 
         expected = manifest["sections_selected"]
         if smoke["count"] <= 0 or not smoke["top_sections"]:
-            raise RuntimeError("Smoke test failed: empty collection or no query results")
+            raise RuntimeError(
+                "Smoke test failed: empty collection or no query results"
+            )
         if expected and build_result.get("sections_embedded") != expected:
             raise RuntimeError(
                 f"Build incomplete: embedded {build_result.get('sections_embedded')} of {expected} sections"
