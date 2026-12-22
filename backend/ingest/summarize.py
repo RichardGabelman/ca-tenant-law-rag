@@ -99,6 +99,19 @@ def enrich_chunks(
             if not GROQ_API_KEY:
                 raise RuntimeError("GROQ_API_KEY is required for enrichment")
             client = Groq(api_key=GROQ_API_KEY)
+            # Fail fast if the configured model has been retired for this key/tier,
+            # instead of making dozens of 404 calls.
+            try:
+                available = {m.id for m in client.models.list().data}
+                if model not in available:
+                    raise RuntimeError(
+                        f"Groq model '{model}' is not available for this API key "
+                        f"(retired or no access). Active models: {', '.join(sorted(available))}"
+                    )
+            except RuntimeError:
+                raise
+            except Exception as e:
+                print(f" Could not verify model availability: {e}")
 
         try:
             kwargs = dict(
