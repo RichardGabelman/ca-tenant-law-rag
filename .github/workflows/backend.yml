@@ -36,10 +36,13 @@ jobs:
     steps:
       - name: Deploy to Hetzner
         uses: appleboy/ssh-action@v1
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
+          envs: GROQ_API_KEY
           script: |
             set -e
             export NVM_DIR="$HOME/.nvm"
@@ -48,4 +51,8 @@ jobs:
             git pull origin main
             source .venv/bin/activate
             pip install -r requirements-prod.txt
-            pm2 restart tenant-backend
+            if [ -n "${GROQ_API_KEY:-}" ]; then
+              pm2 restart tenant-backend --update-env
+            else
+              pm2 restart tenant-backend
+            fi

@@ -80,4 +80,8 @@ jobs:
             if [ -e ./chroma_db ]; then mv ./chroma_db ./chroma_db.prev; fi
             mv ./chroma_db.next ./chroma_db
 
-            pm2 restart tenant-backend
+            if [ -n "${GROQ_API_KEY:-}" ]; then
+              pm2 restart tenant-backend --update-env
+            else
+              pm2 restart tenant-backend
+            fi
