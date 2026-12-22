@@ -1,0 +1,77 @@
+name: Refresh Law Corpus
+
+on:
+  workflow_dispatch:
+    inputs:
+      year:
+        description: "Pubinfo year (blank = latest available session zip)"
+        required: false
+        type: string
+      code:
+        description: "Law code (default CIV)"
+        required: false
+        default: "CIV"
+        type: string
+      min_section:
+        description: "Min section (default 1940)"
+        required: false
+        default: "1940"
+        type: string
+      max_section:
+        description: "Max section (default 1954)"
+        required: false
+        default: "1954"
+        type: string
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Refresh corpus on VPS
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          command_timeout: 60m
+          script: |
+            set -euo pipefail
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
+            cd ~/ca-tenant-law-rag
+            git pull origin main
+
+            cd backend
+            source .venv/bin/activate
+            pip install -r requirements-prod.txt
+
+            YEAR_ARG=""
+            if [ -n "${{ inputs.year }}" ]; then
+              case "${{ inputs.year }}" in
+                ''|*[!0-9]*) echo "year must be numeric" >&2; exit 1 ;;
+                *) YEAR_ARG="--year ${{ inputs.year }}" ;;
+              esac
+            fi
+
+            CODE="${{ inputs.code }}"
+            MIN_SECTION="${{ inputs.min_section }}"
+            MAX_SECTION="${{ inputs.max_section }}"
+
+            python scripts/refresh_corpus.py \
+              --local-only \
+              $YEAR_ARG \
+              --code "$CODE" \
+              --min-section "$MIN_SECTION" \
+              --max-section "$MAX_SECTION" \
+              --data-dir ../data \
+              --chroma-out ./chroma_db.next \
+              --cache-dir ../data/enrichment_cache
+
+            # Atomic swap (script already smoke-tested the staged DB)
+            rm -rf ./chroma_db.prev
+            if [ -e ./chroma_db ]; then mv ./chroma_db ./chroma_db.prev; fi
+            mv ./chroma_db.next ./chroma_db
+
+            pm2 restart tenant-backend
