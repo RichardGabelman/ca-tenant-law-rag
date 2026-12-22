@@ -20,6 +20,28 @@ def citation_url(section_num: str, code: str = DEFAULT_CODE) -> str:
     return f"{CA_LEGINFO_BASE_URL}?lawCode={code}&sectionNum={section_num}"
 
 
+def parse_lob(lob_path: str) -> dict:
+    """Parse a California Legislative LOB file into structured text."""
+    from bs4 import BeautifulSoup
+
+    with open(lob_path, "rb") as f:
+        content = f.read().decode("utf-8", errors="replace")
+
+    soup = BeautifulSoup(content, "xml")
+    subdivisions = []
+    full_text_parts = []
+
+    for p in soup.find_all("p"):
+        for span in p.find_all("span"):
+            span.decompose()
+        text = " ".join(p.get_text(strip=True).split())
+        if text:
+            subdivisions.append(text)
+            full_text_parts.append(text)
+
+    return {"full_text": "\n".join(full_text_parts), "subdivisions": subdivisions}
+
+
 def load_tenant_sections(
     pubinfo_dir: str = PUBINFO_DIR,
     *,
@@ -79,8 +101,6 @@ def build_chunks(
     max_section: float = DEFAULT_MAX_SECTION,
 ) -> list[dict]:
     """Parse all selected sections into embeddable chunks."""
-    from ingest.parse import parse_lob
-
     sections = load_tenant_sections(
         pubinfo_dir,
         code=code,
