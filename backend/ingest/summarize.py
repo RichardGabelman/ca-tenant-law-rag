@@ -73,12 +73,45 @@ def _save_cached(cache_dir: str | None, section_num: str, data: dict) -> None:
     os.replace(tmp, path)
 
 
+def _parse_enrichment(raw: str) -> tuple[str, list[str]]:
+    """Validate/normalize a Groq JSON response into (summary, questions)."""
+    data = json.loads(raw)
+    # gpt-oss occasionally returns a JSON array instead of the requested object.
+    if isinstance(data, list):
+        candidates = [
+            item
+            for item in data
+            if isinstance(item, dict)
+            and isinstance(item.get("summary"), str)
+            and isinstance(item.get("questions"), list)
+        ]
+        if not candidates:
+            raise ValueError(
+                f"unexpected JSON array ({len(data)} items) without summary/questions"
+            )
+        data = candidates[0]
+    if not isinstance(data, dict):
+        raise ValueError(f"unexpected JSON type: {type(data).__name__}")
+
+    summary = data.get("summary")
+    questions = data.get("questions")
+    if not isinstance(summary, str) or not summary.strip():
+        raise ValueError("missing summary")
+    if not isinstance(questions, list) or not questions:
+        raise ValueError("missing questions")
+    cleaned = [str(q).strip() for q in questions if str(q).strip()]
+    if not cleaned:
+        raise ValueError("empty questions")
+    return summary.strip(), cleaned
+
+
 def enrich_chunks(
     chunks: list[dict],
     *,
     cache_dir: str | None = None,
     delay_seconds: float = DELAY_SECONDS,
     model: str = MODEL,
+    max_attempts: int = 3,
 ) -> list[dict]:
     client = None
     enriched = []
@@ -113,47 +146,51 @@ def enrich_chunks(
             except Exception as e:
                 print(f" Could not verify model availability: {e}")
 
-        try:
-            kwargs = dict(
-                model=model,
-                messages=[{"role": "user", "content": build_prompt(chunk)}],
-                temperature=0.3,
-                # Reasoning tokens count toward the budget on gpt-oss models.
-                max_tokens=1500 if "gpt-oss" in model else 500,
-                response_format={"type": "json_object"},
-            )
-            if "gpt-oss" in model:
-                kwargs["reasoning_effort"] = "low"
-            response = client.chat.completions.create(**kwargs)
+        last_error = None
+        for attempt in range(1, max_attempts + 1):
+            try:
+                kwargs = dict(
+                    model=model,
+                    messages=[{"role": "user", "content": build_prompt(chunk)}],
+                    temperature=0.3,
+                    # Reasoning tokens count toward the budget on gpt-oss models.
+                    max_tokens=1500 if "gpt-oss" in model else 500,
+                    response_format={"type": "json_object"},
+                )
+                if "gpt-oss" in model:
+                    kwargs["reasoning_effort"] = "low"
+                response = client.chat.completions.create(**kwargs)
 
-            raw = str(response.choices[0].message.content)
-            data = json.loads(raw)
-            if not isinstance(data.get("summary"), str) or not isinstance(
-                data.get("questions"), list
-            ):
-                raise ValueError("missing summary/questions")
+                summary, questions = _parse_enrichment(
+                    str(response.choices[0].message.content)
+                )
+                chunk["summary"] = summary
+                chunk["questions"] = questions
+                _save_cached(
+                    cache_dir,
+                    section_num,
+                    {"summary": summary, "questions": questions},
+                )
+                enriched.append(chunk)
+                print(f" OK summary + {len(questions)} questions")
+                break
 
-            chunk["summary"] = data["summary"]
-            chunk["questions"] = [str(q) for q in data["questions"]]
-            _save_cached(
-                cache_dir,
-                section_num,
-                {"summary": chunk["summary"], "questions": chunk["questions"]},
-            )
-            enriched.append(chunk)
-            print(f" OK summary + {len(chunk['questions'])} questions")
+            except (json.JSONDecodeError, KeyError, ValueError) as e:
+                last_error = f"parse error - {e}"
+            except Exception as e:
+                # Don't spin through every section on auth/model/config errors.
+                if getattr(e, "status_code", None) in (401, 403, 404, 422):
+                    raise RuntimeError(
+                        f"Groq API error ({getattr(e, 'status_code')}) at § {section_num}: {e}"
+                    ) from e
+                last_error = f"API error - {e}"
 
-        except (json.JSONDecodeError, KeyError, ValueError) as e:
-            errors.append(f"§ {section_num}: parse error - {e}")
-            print(f" parse error - {e}, skipping")
-        except Exception as e:
-            errors.append(f"§ {section_num}: API error - {e}")
-            print(f" API error - {e}, skipping")
-            # Don't spin through every section on auth/model/config errors.
-            if getattr(e, "status_code", None) in (401, 403, 404, 422):
-                raise RuntimeError(
-                    f"Groq API error ({getattr(e, 'status_code')}) at § {section_num}: {e}"
-                ) from e
+            if attempt < max_attempts:
+                print(f" {last_error}; retrying ({attempt}/{max_attempts - 1})")
+                time.sleep(2 * attempt)
+            else:
+                errors.append(f"§ {section_num}: {last_error}")
+                print(f" {last_error}, skipping")
 
         if i < len(chunks) - 1:
             time.sleep(delay_seconds)
