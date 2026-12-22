@@ -12,7 +12,9 @@ from ingest.load import build_chunks
 load_dotenv()
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-MODEL = os.getenv("ENRICH_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct")
+# Groq retired meta-llama/llama-4-scout-17b-16e-instruct on 2026-07-17;
+# openai/gpt-oss-120b is the recommended production replacement.
+MODEL = os.getenv("ENRICH_MODEL", "openai/gpt-oss-120b")
 DELAY_SECONDS = float(os.getenv("ENRICH_DELAY_SECONDS", "3"))
 
 
@@ -99,13 +101,17 @@ def enrich_chunks(
             client = Groq(api_key=GROQ_API_KEY)
 
         try:
-            response = client.chat.completions.create(
+            kwargs = dict(
                 model=model,
                 messages=[{"role": "user", "content": build_prompt(chunk)}],
                 temperature=0.3,
-                max_tokens=500,
+                # Reasoning tokens count toward the budget on gpt-oss models.
+                max_tokens=1500 if "gpt-oss" in model else 500,
                 response_format={"type": "json_object"},
             )
+            if "gpt-oss" in model:
+                kwargs["reasoning_effort"] = "low"
+            response = client.chat.completions.create(**kwargs)
 
             raw = str(response.choices[0].message.content)
             data = json.loads(raw)

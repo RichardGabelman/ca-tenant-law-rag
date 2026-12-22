@@ -168,13 +168,16 @@ cited_sections must contain only section numbers from the statutes provided abov
 
 def call_groq_rag(prompt: str) -> tuple[str, list[str]]:
     try:
-        response = get_groq_client().chat.completions.create(
+        kwargs = dict(
             model=RAG_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0.2,
-            max_tokens=600,
+            max_tokens=1200 if "gpt-oss" in RAG_MODEL else 600,
             response_format={"type": "json_object"},
         )
+        if "gpt-oss" in RAG_MODEL:
+            kwargs["reasoning_effort"] = "low"
+        response = get_groq_client().chat.completions.create(**kwargs)
     except HTTPException:
         raise
     except Exception:

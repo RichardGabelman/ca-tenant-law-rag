@@ -42,7 +42,7 @@ DEFAULT_CODE = "CIV"
 DEFAULT_MIN_SECTION = 1940.0
 DEFAULT_MAX_SECTION = 1954.0
 EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
-ENRICH_MODEL_NAME = "meta-llama/llama-4-scout-17b-16e-instruct"
+ENRICH_MODEL_NAME = "openai/gpt-oss-120b"
 
 DOWNLOAD_BASE = "https://downloads.leginfo.legislature.ca.gov"
 DEFAULT_DATA_DIR = REPO_DIR / "data"
