@@ -668,6 +668,7 @@ def main() -> int:
         }
         log(f"[dry-run] would write manifest to {manifest_path}")
     else:
+        log(f"Build result: {build_result}")
         manifest = build_manifest(
             source=source,
             zip_path=zip_path,
@@ -681,20 +682,22 @@ def main() -> int:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         log(f"Wrote manifest: {manifest_path}")
 
+        expected = manifest["sections_selected"]
+        if expected and build_result.get("sections_embedded") != expected:
+            raise RuntimeError(
+                f"Build incomplete: embedded {build_result.get('sections_embedded')} of {expected} sections "
+                f"(check GROQ_API_KEY / enrichment errors above)"
+            )
+
         # Smoke test
         smoke = smoke_test(chroma_out, args.collection)
         log(f"Smoke test: {smoke}")
         manifest["smoke_test"] = smoke
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
-        expected = manifest["sections_selected"]
         if smoke["count"] <= 0 or not smoke["top_sections"]:
             raise RuntimeError(
-                "Smoke test failed: empty collection or no query results"
-            )
-        if expected and build_result.get("sections_embedded") != expected:
-            raise RuntimeError(
-                f"Build incomplete: embedded {build_result.get('sections_embedded')} of {expected} sections"
+                f"Smoke test failed: empty collection or no query results (build result: {build_result})"
             )
 
     if args.deploy and not args.local_only:

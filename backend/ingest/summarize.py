@@ -80,6 +80,7 @@ def enrich_chunks(
 ) -> list[dict]:
     client = None
     enriched = []
+    errors: list[str] = []
 
     for i, chunk in enumerate(chunks):
         section_num = chunk["section_num"]
@@ -124,14 +125,27 @@ def enrich_chunks(
             print(f" OK summary + {len(chunk['questions'])} questions")
 
         except (json.JSONDecodeError, KeyError, ValueError) as e:
+            errors.append(f"§ {section_num}: parse error - {e}")
             print(f" parse error - {e}, skipping")
         except Exception as e:
+            errors.append(f"§ {section_num}: API error - {e}")
             print(f" API error - {e}, skipping")
+            # Don't spin through every section on auth/model/config errors.
+            if getattr(e, "status_code", None) in (401, 403, 404, 422):
+                raise RuntimeError(
+                    f"Groq API error ({getattr(e, 'status_code')}) at § {section_num}: {e}"
+                ) from e
 
         if i < len(chunks) - 1:
             time.sleep(delay_seconds)
 
     print(f"\nEnriched {len(enriched)}/{len(chunks)} chunks")
+    if errors:
+        print(f"Failed {len(errors)} chunks; first errors: {errors[:3]}")
+    if not enriched and chunks:
+        raise RuntimeError(
+            f"Enrichment failed for all {len(chunks)} chunks; first errors: {errors[:3]}"
+        )
     return enriched
 
 
