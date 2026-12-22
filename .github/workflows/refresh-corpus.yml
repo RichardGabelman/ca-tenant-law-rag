@@ -30,15 +30,21 @@ jobs:
     steps:
       - name: Refresh corpus on VPS
         uses: appleboy/ssh-action@v1
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
+          envs: GROQ_API_KEY
           command_timeout: 60m
           script: |
             set -euo pipefail
             export NVM_DIR="$HOME/.nvm"
             [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+
+            # If the GitHub secret isn't set, fall back to backend/.env on the VPS.
+            if [ -z "${GROQ_API_KEY:-}" ]; then unset GROQ_API_KEY; fi
 
             cd ~/ca-tenant-law-rag
             git pull origin main

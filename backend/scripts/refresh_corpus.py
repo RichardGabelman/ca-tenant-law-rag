@@ -28,6 +28,15 @@ REPO_DIR = BACKEND_DIR.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+# Load backend/.env explicitly so GROQ_API_KEY / ENRICH_MODEL are available
+# regardless of the caller's working directory.
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    pass
+else:
+    load_dotenv(BACKEND_DIR / ".env")
+
 # Keep defaults aligned with ingest modules, but avoid importing heavy deps at import time.
 DEFAULT_CODE = "CIV"
 DEFAULT_MIN_SECTION = 1940.0
