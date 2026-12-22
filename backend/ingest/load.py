@@ -5,8 +5,6 @@ import os
 import pandas as pd
 from dotenv import load_dotenv
 
-from ingest.parse import parse_lob
-
 load_dotenv()
 
 PUBINFO_DIR = os.getenv("PUBINFO_DIR", "../../pubinfo_2025")
@@ -81,6 +79,8 @@ def build_chunks(
     max_section: float = DEFAULT_MAX_SECTION,
 ) -> list[dict]:
     """Parse all selected sections into embeddable chunks."""
+    from ingest.parse import parse_lob
+
     sections = load_tenant_sections(
         pubinfo_dir,
         code=code,
