@@ -37,6 +37,8 @@ ENRICH_MODEL_NAME = "meta-llama/llama-4-scout-17b-16e-instruct"
 
 DOWNLOAD_BASE = "https://downloads.leginfo.legislature.ca.gov"
 DEFAULT_DATA_DIR = REPO_DIR / "data"
+# LegInfo is behind Cloudflare and rejects Python's default urllib User-Agent (403).
+USER_AGENT = "Mozilla/5.0 (compatible; ca-tenant-law-rag-corpus-refresh/1.0)"
 
 
 class _LinkParser(HTMLParser):
@@ -61,6 +63,14 @@ class SourceZip:
 
 def log(msg: str) -> None:
     print(msg, flush=True)
+
+
+def http_request(url: str, *, method: str = "GET", headers: dict[str, str] | None = None):
+    req_headers = {"User-Agent": USER_AGENT}
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, method=method, headers=req_headers)
+    return urllib.request.urlopen(req, timeout=60)
 
 
 def parse_args() -> argparse.Namespace:
@@ -132,8 +142,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def http_head(url: str) -> dict[str, str]:
-    req = urllib.request.Request(url, method="HEAD")
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with http_request(url, method="HEAD") as resp:
         return {k.lower(): v for k, v in resp.headers.items()}
 
 
@@ -150,7 +159,7 @@ def discover_source_zip(
         name = f"pubinfo_{year}.zip"
         return SourceZip(name=name, url=f"{DOWNLOAD_BASE}/{name}", year=year)
 
-    with urllib.request.urlopen(DOWNLOAD_BASE + "/", timeout=60) as resp:
+    with http_request(DOWNLOAD_BASE + "/") as resp:
         html = resp.read().decode("utf-8", errors="replace")
     parser = _LinkParser()
     parser.feed(html)
@@ -165,34 +174,121 @@ def discover_source_zip(
         raise RuntimeError(f"No pubinfo_YYYY.zip links found at {DOWNLOAD_BASE}/")
 
     # Session zips (pubinfo_YYYY.zip) contain LAW_SECTION_TBL.dat; daily zips do not.
-    # Pick the highest-year session zip by default.
-    y = max(set(years))
-    candidate = SourceZip(
-        name=f"pubinfo_{y}.zip", url=f"{DOWNLOAD_BASE}/pubinfo_{y}.zip", year=y
+    # Prefer the newest session zip that actually includes the law-section table.
+    fallback = SourceZip(
+        name=f"pubinfo_{max(years)}.zip",
+        url=f"{DOWNLOAD_BASE}/pubinfo_{max(years)}.zip",
+        year=max(years),
     )
-    log(f"Selected source: {candidate.name}")
-    return candidate
+    for y in sorted(set(years), reverse=True):
+        candidate = SourceZip(
+            name=f"pubinfo_{y}.zip", url=f"{DOWNLOAD_BASE}/pubinfo_{y}.zip", year=y
+        )
+        try:
+            if zip_has_member(candidate.url, "LAW_SECTION_TBL.dat"):
+                log(f"Selected source: {candidate.name} (contains LAW_SECTION_TBL.dat)")
+                return candidate
+            log(f"Skipping {candidate.name}: no LAW_SECTION_TBL.dat")
+        except Exception as e:
+            log(f"Could not inspect {candidate.name} ({e}); trying next")
+    log(f"Using fallback source: {fallback.name}")
+    return fallback
+
+
+def zip_has_member(url: str, member: str) -> bool:
+    """Read a remote zip's central directory with HTTP Range requests (a few KB)."""
+    import io
+
+    head = http_head(url)
+    size = int(head.get("content-length", "0"))
+    if not size or head.get("accept-ranges") == "none":
+        raise RuntimeError("server does not advertise range-capable zip")
+
+    class RangeFile(io.RawIOBase):
+        def __init__(self) -> None:
+            self.pos = 0
+
+        def seekable(self) -> bool:
+            return True
+
+        def readable(self) -> bool:
+            return True
+
+        def tell(self) -> int:
+            return self.pos
+
+        def seek(self, offset: int, whence: int = os.SEEK_SET) -> int:
+            if whence == os.SEEK_SET:
+                self.pos = offset
+            elif whence == os.SEEK_CUR:
+                self.pos += offset
+            elif whence == os.SEEK_END:
+                self.pos = size + offset
+            else:
+                raise ValueError(f"invalid whence: {whence}")
+            return self.pos
+
+        def read(self, n: int = -1) -> bytes:
+            if n is None or n < 0:
+                n = size - self.pos
+            if self.pos >= size or n <= 0:
+                return b""
+            end = min(size - 1, self.pos + n - 1)
+            with http_request(
+                url, headers={"Range": f"bytes={self.pos}-{end}"}
+            ) as resp:
+                data = resp.read()
+            self.pos += len(data)
+            return data
+
+        def readinto(self, b) -> int:
+            data = self.read(len(b))
+            b[: len(data)] = data
+            return len(data)
+
+    with zipfile.ZipFile(io.BufferedReader(RangeFile()), "r") as zf:
+        try:
+            zf.getinfo(member)
+            return True
+        except KeyError:
+            return False
 
 
 def download_file(
     url: str, dest: Path, *, force: bool = False, dry_run: bool = False
 ) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
+    meta_path = dest.with_suffix(dest.suffix + ".meta.json")
+    head = http_head(url)
+    remote_size = int(head.get("content-length", "0") or 0)
+    remote_modified = head.get("last-modified", "")
+
     if dest.exists() and not force:
-        head = http_head(url)
-        remote_size = int(head.get("content-length", "0") or 0)
         local_size = dest.stat().st_size
-        if remote_size and local_size == remote_size:
-            log(f"Download up-to-date (size match): {dest}")
+        try:
+            local_meta = (
+                json.loads(meta_path.read_text(encoding="utf-8"))
+                if meta_path.exists()
+                else {}
+            )
+        except json.JSONDecodeError:
+            local_meta = {}
+        size_match = bool(remote_size) and local_size == remote_size
+        modified_match = bool(remote_modified) and local_meta.get("last_modified") == remote_modified
+        if size_match and (not remote_modified or modified_match):
+            log(f"Download up-to-date (size/modified match): {dest}")
             return dest
-        log(f"Re-downloading {dest.name} (local={local_size} remote={remote_size})")
+        log(
+            f"Re-downloading {dest.name} "
+            f"(local={local_size} remote={remote_size}, "
+            f"local_modified={local_meta.get('last_modified')} remote_modified={remote_modified})"
+        )
     if dry_run:
         log(f"[dry-run] would download {url} -> {dest}")
         return dest
 
     tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url)
-    with urllib.request.urlopen(req, timeout=60) as resp, open(tmp, "wb") as f:
+    with http_request(url) as resp, open(tmp, "wb") as f:
         total = int(resp.headers.get("Content-Length", "0") or 0)
         downloaded = 0
         last_pct = -1
@@ -210,6 +306,11 @@ def download_file(
                     )
                     last_pct = pct
     os.replace(tmp, dest)
+    if remote_modified:
+        meta_path.write_text(
+            json.dumps({"last_modified": remote_modified, "size": dest.stat().st_size}, indent=2),
+            encoding="utf-8",
+        )
     log(f"Downloaded: {dest} ({dest.stat().st_size} bytes)")
     return dest
 
