@@ -12,11 +12,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 MODELS_API = "https://api.groq.com/openai/v1/models"
+USER_AGENT = "Mozilla/5.0 (compatible; ca-tenant-law-rag-model-check/1.0)"
 
 
 def _read_env(path: Path) -> dict[str, str]:
@@ -61,7 +63,12 @@ def configured_models() -> dict[str, str]:
 
 def active_models(api_key: str) -> list[str]:
     req = urllib.request.Request(
-        MODELS_API, headers={"Authorization": f"Bearer {api_key}"}
+        MODELS_API,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json",
+        },
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         data = json.loads(resp.read().decode("utf-8"))
@@ -83,6 +90,15 @@ def main() -> int:
 
     try:
         available = active_models(api_key)
+    except urllib.error.HTTPError as e:
+        body = ""
+        try:
+            body = e.read().decode("utf-8", errors="replace")[:500]
+        except Exception:
+            pass
+        detail = f": {body}" if body else ""
+        print(f"Failed to query Groq Models API: HTTP {e.code} {e.reason}{detail}")
+        return 2
     except Exception as e:
         print(f"Failed to query Groq Models API: {e}")
         return 2
